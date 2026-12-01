@@ -227,16 +227,23 @@ window.__ModuleLoader__.load({
     const CARD_WIDTH = 292
 
     /**
+     * The card spells its labels out in English ('resets', '1 month'), so the
+     * clock and the date must not come from the host's locale: a Russian or
+     * Chinese machine would otherwise print 'resets 3 дек., 12:59'.
+     */
+    const LOCALE = 'en-US'
+
+    /**
      * When a window starts over, in local time.
      * @param reset - ISO string the adapter reported.
-     * @returns text such as `resets 14:30` or `resets Dec 5, 14:30`, or ''.
+     * @returns text such as `resets 2:30 PM` or `resets Dec 5, 2:30 PM`, or ''.
      */
     function resetText(reset) {
       const when = new Date(reset)
       if (Number.isNaN(when.getTime())) return ''
-      const time = when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      const time = when.toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })
       if (when.toDateString() === new Date().toDateString()) return 'resets ' + time
-      return 'resets ' + when.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + time
+      return 'resets ' + when.toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' }) + ', ' + time
     }
 
     /**

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Quota strip",
+    "description": "Polls your subscriptions and draws how much of each limit is spent, and when it resets, in one strip at the foot of the Web UI."
+  }
+}

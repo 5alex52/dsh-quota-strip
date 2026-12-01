@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.11.2 — 2026-12-02
+
+### Added
+
+- Plugin-card metadata in `locale/{en,ru,zh}.json`, reachable through the
+  `./locale/*.json` export: the Plugins page shows a title and a description
+  instead of the package id.
+- A screenshot of a quota card in `assets/`, shipped in the tarball and shown
+  at the top of the README on GitHub and npm.
+
+### Fixed
+
+- The card formats its clock and dates in `en-US`. The words around them are
+  English (`resets`, `1 week`), so on a Russian or Chinese host the line read
+  `resets 3 дек., 12:59`; it now reads `resets Dec 3, 12:59 PM`.
+
 ## 0.11.1 — 2026-12-02
 
 The first version the release workflow publishes: the npm name is claimed and

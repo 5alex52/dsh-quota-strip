@@ -1,12 +1,18 @@
 # dsh-quota-strip
 
 [![npm](https://img.shields.io/npm/v/dsh-quota-strip?cacheSeconds=3600)](https://www.npmjs.com/package/dsh-quota-strip)
+[![npm downloads](https://img.shields.io/npm/dm/dsh-quota-strip?cacheSeconds=3600)](https://www.npmjs.com/package/dsh-quota-strip)
 [![license](https://img.shields.io/github/license/5alex52/dsh-quota-strip)](LICENSE)
 [![ci](https://github.com/5alex52/dsh-quota-strip/actions/workflows/ci.yml/badge.svg)](https://github.com/5alex52/dsh-quota-strip/actions/workflows/ci.yml)
+[![dsh](https://img.shields.io/badge/dsh-%3E%3D0.2.0--rc.1%20%3C0.3.0-4B5563)](https://github.com/deepseek-ai/deepseek-harness)
+[![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
+
 
 Subscription quota inside the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 Web UI: the Host polls your subscriptions and a strip at the bottom of the window
 shows how much of each limit is already spent.
+
+![The GO quota card: 5 hours 2 %, 1 week 27 %, 1 month 99 %](assets/details.png)
 
 ```
 TP ███▁ 1m 65.8% · 18d    GO ████ 1m 91% · 2d    OR ██▁▁ 52%               12:31
