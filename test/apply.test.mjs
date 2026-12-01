@@ -126,6 +126,33 @@ test('one poll reaches the strip as JSON, and stopping marks it stale', async ()
   }
 })
 
+test('a window keeps the moment it resets on its way to the strip', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'quota-'))
+  try {
+    const providersDir = join(root, 'providers')
+    mkdirSync(providersDir, { recursive: true })
+    const reset = '2026-12-05T09:00:00.000Z'
+    writeFileSync(join(providersDir, 'resetting.mjs'), "export async function read() { return { state: 'ok', percent: 8, used: 92, limit: 100, detail: '1m window', windows: [ { label: '5h', used: 5, reset: '2026-12-01T18:00:00.000Z' }, { label: '1m', used: 92, reset: '" + reset + "' } ] } }\n")
+    const ctx = fakeContext()
+
+    apply(ctx, {
+      providersDir,
+      refreshSeconds: 10,
+      providers: [{ id: 'resetting', title: 'RE', kind: 'resetting' }],
+    })
+
+    await waitFor(() => JSON.parse(request(ctx).body).providers[0].state === 'ok')
+    const entry = JSON.parse(request(ctx).body).providers[0]
+    assert.equal(entry.windows[0].reset, '2026-12-01T18:00:00.000Z')
+    assert.equal(entry.windows[1].reset, reset)
+    assert.equal(entry.show.reset, reset, 'the drawn window keeps its own reset time')
+
+    ctx.dispose()
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('a request the connection does not admit is refused before it is answered', () => {
   const ctx = fakeContext({ rejection: 401 })
   apply(ctx, { providers: [] })
