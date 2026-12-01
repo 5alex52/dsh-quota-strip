@@ -1,0 +1,79 @@
+{
+  "name": "dsh-quota-strip",
+  "version": "0.11.0",
+  "description": "Subscription quota in the DeepSeek Harness Web UI: one strip at the foot of the window with the used share, a progress bar and the time left in each window for Alibaba Token Plan, OpenCode Go and OpenRouter",
+  "icon": "./icon.svg",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./client.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "README.ru.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "prepublishOnly": "npm test",
+    "release": "npm test && npm publish --access public"
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.0-rc.1 <0.3.0-0"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "dsh-web",
+    "cordis",
+    "cordis-plugin",
+    "quota",
+    "quota-strip",
+    "limits",
+    "subscription",
+    "usage",
+    "web-ui",
+    "footer",
+    "openrouter",
+    "opencode",
+    "alibaba",
+    "token-plan"
+  ],
+  "license": "MIT",
+  "author": "5alex52",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/5alex52/dsh-quota-strip.git"
+  },
+  "homepage": "https://github.com/5alex52/dsh-quota-strip#readme",
+  "bugs": {
+    "url": "https://github.com/5alex52/dsh-quota-strip/issues"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

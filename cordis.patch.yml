@@ -1,0 +1,22 @@
+# dsh-quota-strip: the host half polls subscriptions and serves them at
+# GET /quota/status.json; the client half (client.js, declared by dsh.client in
+# package.json) draws the strip at the foot of the Web app.
+- insert:
+    - id: quota
+      name: dsh-quota-strip
+      config:
+        refreshSeconds: 300
+        warnPercent: 80
+        criticalPercent: 95
+        providers:
+          - id: alibaba
+            title: TP
+            kind: alibaba-token-plan
+          - id: opencode
+            title: GO
+            kind: opencode-go
+            tokenRef: OPENCODE_API_KEY
+          - id: openrouter
+            title: OR
+            kind: openrouter-key
+            tokenRef: OPENROUTER_API_KEY

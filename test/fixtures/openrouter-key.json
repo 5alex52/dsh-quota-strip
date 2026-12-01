@@ -1,0 +1,9 @@
+{
+  "data": {
+    "label": "sk-or-v1-test",
+    "limit": 100,
+    "usage": 42,
+    "limit_remaining": 58,
+    "is_free_tier": false
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": 3,
+    "message": "Console session is not logged in or has expired.",
+    "hint": "Run `bl auth login --console` to sign in or refresh your console session."
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "per5HourPercentage": 0.58,
+  "per5HourResetTime": 1764633600000,
+  "per1DayPercentage": 0.12,
+  "per1DayResetTime": 1764640800000,
+  "per1WeekPercentage": 0.4,
+  "hasQuotaData": true
+}
