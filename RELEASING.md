@@ -20,18 +20,17 @@ all move together.
    git push -u origin main
    ```
 
-2. **Publish the first version once, by hand.** Trusted publishing is
-   configured on a package that already exists, so the name must be claimed
-   first. Either publish locally:
+2. **Claim the name once.** The name is already claimed for this repository:
+   `dsh-quota-strip@0.0.0-stage` is the placeholder npm created when the
+   trusted publisher was attached, and `latest` moves to the first real version
+   the workflow publishes. Trusted publishing still needs an existing package,
+   so on a fresh name publish the first version by hand (or with a granular
+   token) before configuring the publisher:
 
    ```bash
    npm login          # account with 2FA
    npm publish --access public
    ```
-
-   or create a granular npm token scoped to `dsh-quota-strip` with **2FA
-   bypass**, add it as the `NPM_TOKEN` repository secret, and run the
-   **publish** workflow once (`workflow_dispatch`).
 
 3. **Configure trusted publishing.** On
    <https://www.npmjs.com/package/dsh-quota-strip> open **Settings →
@@ -61,8 +60,8 @@ all move together.
    ```bash
    npm test
    git add -A
-   git commit -m "chore: release 0.11.1"
-   git tag -a v0.11.1 -m "v0.11.1"
+   git commit -m "chore: release <version>"
+   git tag -a v<version> -m "v<version>"
    git push origin main --tags
    ```
 

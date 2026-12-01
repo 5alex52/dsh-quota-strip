@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.1 — 2026-12-02
+
+The first version the release workflow publishes: the npm name is claimed and
+its trusted publisher is configured, so a pushed tag now publishes without a
+local `npm publish`.
+
+### Changed
+
+- `RELEASING.md` records that `dsh-quota-strip@0.0.0-stage` is npm's
+  placeholder for this name, that `latest` moves to the first real version,
+  and how to claim a fresh name before configuring its publisher.
+- No runtime change: the strip, the route and the payload are identical to
+  0.11.0.
+
 ## 0.11.0 — 2026-12-01
 
 First public release. The package ships as `dsh-quota-strip`: the name says
