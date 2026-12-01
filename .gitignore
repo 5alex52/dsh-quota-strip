@@ -6,3 +6,10 @@ coverage/
 .smoke*
 *.tmp
 .harness/
+
+# Secrets and local machine state never belong in the repository.
+.env
+.env.*
+.credentials.yaml
+*.pem
+*.key
