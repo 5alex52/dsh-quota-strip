@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.3 — 2026-12-02
+
+### Fixed
+
+- The strip no longer overlaps its cells on narrow viewports (≤ 640 px). Gaps
+  shrink, the progress bar narrows, and the cell row scrolls sideways with a
+  hidden scrollbar instead of clipping text that has no room.
+
 ## 0.11.2 — 2026-12-02
 
 ### Added

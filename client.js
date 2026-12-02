@@ -87,6 +87,14 @@ window.__ModuleLoader__.load({
       '[data-quota-cell]:hover { background: var(--dsw-alias-interactive-bg-hover) }',
       '[data-quota-cell]:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px }',
       '@media (prefers-reduced-motion: reduce) { [data-quota-card] { animation: none } }',
+      /* On narrow viewports the cells scroll sideways instead of overlapping:
+         the strip keeps its single-row shape but lets the user swipe through
+         providers. Gaps shrink so more fits before scrolling kicks in. */
+      '@media (max-width: 640px) {',
+      '  [data-quota-strip] { --qs-strip-gap: 8px; --qs-cells-gap: 12px; --qs-track-w: 32px }',
+      '  [data-quota-cells] { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none }',
+      '  [data-quota-cells]::-webkit-scrollbar { display: none }',
+      '}',
     ].join('\n')
 
     /**
@@ -98,7 +106,7 @@ window.__ModuleLoader__.load({
       strip: {
         display: 'flex',
         alignItems: 'center',
-        gap: '16px',
+        gap: 'var(--qs-strip-gap, 16px)',
         height: '30px',
         padding: '0 14px',
         borderTop: '1px solid var(--dsw-alias-border-l1)',
@@ -112,7 +120,7 @@ window.__ModuleLoader__.load({
       cells: {
         display: 'flex',
         alignItems: 'center',
-        gap: '24px',
+        gap: 'var(--qs-cells-gap, 24px)',
         flex: '1 1 auto',
         minWidth: '0',
         overflow: 'hidden',
@@ -140,7 +148,7 @@ window.__ModuleLoader__.load({
          would square its ends, so the capsule opts out of the curve. */
       track: {
         flex: 'none',
-        width: '46px',
+        width: 'var(--qs-track-w, 46px)',
         height: '4px',
         borderRadius: '999px',
         cornerShape: 'round',
@@ -482,8 +490,8 @@ window.__ModuleLoader__.load({
       const hover = pinned === null ? (options.hover ?? null) : null
       const shown = pinned ?? hover
       const owner = shown === null ? undefined : providers.find((provider) => provider.id === shown.id)
-      return h('div', { style: S.strip, role: 'group', 'aria-label': 'Subscription quotas' },
-        h('div', { style: S.cells },
+      return h('div', { 'data-quota-strip': 'true', style: S.strip, role: 'group', 'aria-label': 'Subscription quotas' },
+        h('div', { 'data-quota-cells': 'true', style: S.cells },
           providers.length === 0
             ? h('span', { style: S.hint }, hint)
             : providers.map((provider) => cell(provider, {
