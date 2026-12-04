@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.11.4 — 2026-12-04
+
+### Fixed
+
+- **The strip on a phone.** The cells were real overlap, not a wrap problem: a cell
+  could shrink below its content while `white-space: nowrap` kept the text at full
+  width, so the tail of one cell painted over the next. A cell now refuses to
+  shrink (`flex: none`) and the row scrolls sideways, scrollbar hidden, when it
+  runs out of room. Below 640 px the window name, the span and the snapshot clock
+  step aside — the card still spells all three out — and the bar narrows, so
+  TP / GO / OR fit a 375 px screen exactly. Verified in the Web app at 390, 375,
+  360 and 320 px: no overlapping boxes at any of them.
+- The mobile media query set `overflow-x: auto` on the cell row, but an inline
+  `overflow: hidden` won over it and the row kept clipping. The rule now lives in
+  the stylesheet alone.
+
+### Changed
+
+- The card's last line says how old its number is: `read 4 min ago`. The Host
+  already refreshes every `refreshSeconds` (300 s) and the strip re-reads every
+  30 s; what was missing was saying so, where a slow monthly wall makes the digits
+  look frozen.
+- A provider whose last poll failed keeps the last good number — dimmed in the
+  strip, labelled in the card — instead of collapsing to a bare `?`. Retrying is
+  not the same as broken, and the one usable value should not be thrown away.
+
 ## 0.11.3 — 2026-12-02
 
 ### Fixed

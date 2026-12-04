@@ -87,13 +87,17 @@ window.__ModuleLoader__.load({
       '[data-quota-cell]:hover { background: var(--dsw-alias-interactive-bg-hover) }',
       '[data-quota-cell]:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px }',
       '@media (prefers-reduced-motion: reduce) { [data-quota-card] { animation: none } }',
-      /* On narrow viewports the cells scroll sideways instead of overlapping:
-         the strip keeps its single-row shape but lets the user swipe through
-         providers. Gaps shrink so more fits before scrolling kicks in. */
+      /* The cell row scrolls instead of clipping. A cell refuses to shrink
+         (its flex basis is its content), so a narrow window never squeezes the
+         nowrap text out of its own box and over the next cell: every cell keeps
+         its natural width and the overflow becomes a swipe. */
+      '[data-quota-cells] { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch }',
+      '[data-quota-cells]::-webkit-scrollbar { display: none; width: 0; height: 0 }',
+      /* A phone has no room for the window name and the span it spans: the card
+         that opens on a press still spells both out. */
       '@media (max-width: 640px) {',
-      '  [data-quota-strip] { --qs-strip-gap: 8px; --qs-cells-gap: 12px; --qs-track-w: 32px }',
-      '  [data-quota-cells] { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none }',
-      '  [data-quota-cells]::-webkit-scrollbar { display: none }',
+      "  [data-quota-strip] { --qs-strip-gap: 8px; --qs-cells-gap: 8px; --qs-track-w: 26px; --qs-cell-pad: 4px }",
+      '  [data-quota-window], [data-quota-reset], [data-quota-stamp] { display: none }',
       '}',
     ].join('\n')
 
@@ -117,13 +121,14 @@ window.__ModuleLoader__.load({
         lineHeight: '1',
         overflow: 'hidden',
       },
+      /* Overflow lives in the stylesheet above: an inline value would win over
+         the rule and a phone would clip instead of scroll. */
       cells: {
         display: 'flex',
         alignItems: 'center',
         gap: 'var(--qs-cells-gap, 24px)',
         flex: '1 1 auto',
         minWidth: '0',
-        overflow: 'hidden',
       },
       /* The padding gives the hover wash room to breathe; the negative margin
          keeps the strip's rhythm without it. Four pixels top and bottom put the
@@ -132,9 +137,12 @@ window.__ModuleLoader__.load({
         display: 'inline-flex',
         alignItems: 'center',
         gap: '6px',
-        minWidth: '0',
-        margin: '0 -8px',
-        padding: '4px 8px',
+        /* flex: none is what keeps a narrow window readable: a shrunken cell
+           still paints its nowrap text at full width, straight over the next
+           one. The row scrolls instead (see the stylesheet). */
+        flex: 'none',
+        margin: '0 calc(-1 * var(--qs-cell-pad, 8px))',
+        padding: '4px var(--qs-cell-pad, 8px)',
         borderRadius: 'var(--dsw-radius-sm, 8px)',
         whiteSpace: 'nowrap',
       },
@@ -390,6 +398,10 @@ window.__ModuleLoader__.load({
       if (rows.length > 0) parts.push(h('div', { key: 'rows', style: S.rows }, rows.map(rowOf)))
       if (provider.limitless === true) parts.push(h('div', { key: 'limitless', style: S.foot }, 'no limit on this key'))
       if (typeof provider.mark === 'string') parts.push(h('div', { key: 'state', style: S.foot }, STATE_TEXT[provider.state] ?? provider.state))
+      // The strip's clock is hidden on a phone, so the card says how old its
+      // own number is: the whole point of a bar is that it is current.
+      const age = ageOf(provider.checkedAt)
+      if (age !== '') parts.push(h('div', { key: 'age', style: S.foot }, provider.stale === true ? age + ' — the last poll failed, this is the last good number' : age))
       const props = {
         key: 'card',
         'data-quota-card': 'true',
@@ -424,12 +436,16 @@ window.__ModuleLoader__.load({
       } else {
         parts.push(h('span', { key: 'track', style: S.track },
           h('span', { style: { ...S.fill, width: show.used + '%', background: tone } })))
-        if (show.label !== '') parts.push(h('span', { key: 'window', style: S.window }, show.label))
-        parts.push(h('span', { key: 'text', style: S.text }, show.text))
+        // data-quota-window and data-quota-reset mark the two fragments a phone
+        // drops (the stylesheet hides them): both are spelled out in the card.
+        if (show.label !== '') parts.push(h('span', { key: 'window', 'data-quota-window': 'true', style: S.window }, show.label))
+        // A number held through a failed retry keeps its place but steps back
+        // in weight: it is true, it is just not new.
+        parts.push(h('span', { key: 'text', style: provider.stale === true ? S.window : S.text }, show.text))
         // How much of the window is left, not only how much is spent: 91% is
         // calm with three weeks to go and a fire with three hours.
         const span = typeof show.reset === 'string' ? resetShort(show.reset) : ''
-        if (span !== '') parts.push(h('span', { key: 'reset', style: S.window }, '· ' + span))
+        if (span !== '') parts.push(h('span', { key: 'reset', 'data-quota-reset': 'true', style: S.window }, '· ' + span))
       }
       const pick = options.onPick
       const hover = options.onHover
@@ -475,6 +491,22 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * How old one provider's number is, in the words the card has room for.
+     * The Host polls every few minutes, so a reading older than that is the
+     * thing worth noticing; the card says it rather than the clock the strip
+     * hides on a phone.
+     * @param checkedAt - epoch milliseconds the adapter answered, or undefined.
+     * @returns text such as `read 4 min ago`, or ''.
+     */
+    function ageOf(checkedAt) {
+      if (typeof checkedAt !== 'number' || !Number.isFinite(checkedAt) || checkedAt <= 0) return ''
+      const minutes = Math.floor(Math.max(0, Date.now() - checkedAt) / 60_000)
+      if (minutes < 1) return 'read just now'
+      if (minutes < 60) return 'read ' + minutes + ' min ago'
+      return 'read ' + Math.floor(minutes / 60) + ' h ago'
+    }
+
+    /**
      * The whole strip: every provider, then the time of the snapshot, and the
      * card of the cell that is hovered or pinned.
      * @param quota - client state.
@@ -504,6 +536,7 @@ window.__ModuleLoader__.load({
         // so in the warning colour: they were true when the Host last polled.
         h('span', {
           key: 'stamp',
+          'data-quota-stamp': 'true',
           style: quota?.status === 'stale' ? { ...S.stamp, color: 'var(--dsw-alias-state-warn-primary)' } : S.stamp,
           title: quota?.status === 'stale' ? 'the last read failed; these numbers are from the last good poll' : undefined,
         }, stampOf(quota)),
@@ -652,7 +685,7 @@ window.__ModuleLoader__.load({
     exports.inject = ['slots']
     exports.apply = apply
     /** Test seam: the pure view helpers, without a browser or a renderer. */
-    exports.__test = { view, cell, cardOf, stampOf, logos: LOGOS, rowsOf, moneyOf, resetText, resetShort, anchorOf, toggleOf, stateText: STATE_TEXT }
+    exports.__test = { view, cell, cardOf, stampOf, ageOf, logos: LOGOS, rowsOf, moneyOf, resetText, resetShort, anchorOf, toggleOf, stateText: STATE_TEXT }
     return module.exports
   },
 })

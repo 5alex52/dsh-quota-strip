@@ -129,6 +129,24 @@ moves with the 30-second poll. A provider that reports no reset, or one whose
 window has already turned over, simply has no span. Hovering a cell shows the
 provider, its detail line and every window it reported.
 
+The Host polls every `refreshSeconds` (300 s, five minutes, by default) and the
+strip re-reads the snapshot every 30 s, so a new reading is on screen within half
+a minute of the Host taking it. A monthly wall on the TP account moves roughly
+0.04 % a minute, which at one decimal is a new digit every few minutes: the card
+prints `read 4 min ago`, and that is the honest answer to "is this current?" —
+not the digits themselves.
+
+### On a phone
+
+Below 640 px the strip keeps every provider and drops what only a wide window can
+afford. A cell no longer shrinks: its flex basis is its content, because a
+shrunk cell still paints its `nowrap` text at full width and the tail lands on
+the next provider. The window name (`1m`), the span (`· 2d`) and the snapshot
+clock give way — the card spells all three out — and the bar narrows to 26 px.
+Three providers then fit a 375 px screen exactly; if a fourth one arrives, or the
+screen is a 320 px one, the row scrolls sideways with its scrollbar hidden
+instead of clipping.
+
 A cell is a compact control on the shell's radius scale: 4 px of padding above
 and below leave it 21 px tall, which puts it in the H20–28 band, so it takes R8
 (`--dsw-radius-sm`) rather than the R4 a bare 18 px row would; the sides carry
@@ -165,6 +183,12 @@ The card borrows the shell's own surfaces — `bg-layer-2`, the panel elevation,
 the popover radius R16 (`--dsw-radius-lg`) — and its type and colours come from
 the same aliases as the rest of the app, so it is right on either theme. The glance is a `tooltip` and
 ignores the pointer; the pinned card is a `dialog` and keeps it.
+
+The last line is the age of that provider's own reading — `read just now`,
+`read 4 min ago` — which is the clock the phone hides, in words that fit. When
+the Host could not refresh that provider, the number stays on screen (dimmed in
+the strip, never thrown away for a bare glyph) and the line says so: `read 9 min
+ago — the last poll failed, this is the last good number`.
 
 ### Brand marks
 
@@ -342,6 +366,11 @@ provider reports one. `amount` appears only for a limit that is not a share
 provider that is not `ok` carries `mark` instead, and one without a limit carries
 `limitless: true`. States: `ok`, `no-credential`, `needs-login`, `unsupported`,
 `error`, `stale`.
+
+`checkedAt` is when that provider's number was taken and `stale: true` means the
+last attempt to refresh it failed, so the number is the last good one rather than
+a fresh reading. The two together let a client say "read 9 min ago" instead of
+showing a glyph where a usable number exists.
 
 The route answers `GET` and `HEAD` only, with `cache-control: no-store`, and
 refuses a caller the browser credential does not admit.

@@ -45,6 +45,14 @@ test('the strip draws the most pressured window and keeps the rest for the hover
   assert.equal(entry.windows.length, 3, 'every window stays in the payload')
 })
 
+test('a number held through a failed retry keeps its bar and is marked stale', () => {
+  const entry = present({ ...opencode, stale: true }, { warnPercent: 80, criticalPercent: 95 })
+  assert.equal(entry.stale, true)
+  assert.equal(entry.show.text, '91%', 'the last good number survives the failed retry')
+  assert.equal(entry.show.used, 91)
+  assert.equal(present(opencode).stale, undefined, 'a fresh reading carries no flag')
+})
+
 test('a number keeps the decimal it was reported with', () => {
   assert.equal(percentLabel(65.8), '65.8%')
   assert.equal(percentLabel(5), '5%')

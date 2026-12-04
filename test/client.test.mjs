@@ -169,6 +169,47 @@ test('an empty and an offline strip read differently', () => {
   assert.match(textOf(exports.__test.view({ status: 'loading', body: null })), /quota …/)
   assert.match(textOf(exports.__test.view({ status: 'failed', body: null })), /quota —/)
 })
+test('a phone drops the window name and the reset span, the card keeps them', () => {
+  const { exports } = loadBundle()
+  const node = exports.__test.cell({
+    id: 'go', title: 'GO', kind: 'opencode-go', state: 'ok',
+    show: { label: '1m', used: 91, text: '91%', color: 'yellow', reset: new Date(Date.now() + 2 * 86_400_000).toISOString() },
+  })
+  // The stylesheet hides these two on a narrow viewport; the markers are what
+  // lets it do that without the card losing the words.
+  const windowSpan = findAll(node, candidate => candidate.props['data-quota-window'] === 'true')[0]
+  const resetSpan = findAll(node, candidate => candidate.props['data-quota-reset'] === 'true')[0]
+  assert.equal(textOf(windowSpan), '1m')
+  assert.match(textOf(resetSpan), /^· \d+d$/)
+  const card = exports.__test.cardOf({ ...opencode, checkedAt: Date.now() }, { left: 0, bottom: 0 })
+  assert.match(textOf(card), /1 month/, 'the card still spells the window out')
+})
+
+test('the card says how old its number is', () => {
+  const { exports } = loadBundle()
+  const { ageOf } = exports.__test
+  assert.equal(ageOf(undefined), '')
+  assert.equal(ageOf(0), '')
+  assert.equal(ageOf(Date.now()), 'read just now')
+  assert.equal(ageOf(Date.now() - 4 * 60_000), 'read 4 min ago')
+  assert.equal(ageOf(Date.now() - 3 * 3_600_000), 'read 3 h ago')
+  const kept = exports.__test.cardOf({ ...opencode, checkedAt: Date.now() - 9 * 60_000, stale: true }, { left: 0, bottom: 0 })
+  assert.match(textOf(kept), /read 9 min ago — the last poll failed/)
+})
+
+test('a stale number stays readable but steps back in the strip', () => {
+  const { exports } = loadBundle()
+  const fresh = exports.__test.cell(opencode)
+  const stale = exports.__test.cell({ ...opencode, stale: true })
+  // The percent itself, not the window label that shares its numeric style.
+  const numberColor = (node) => findAll(node, candidate => typeof candidate.props.style?.color === 'string'
+    && candidate.props.style.fontVariantNumeric === 'tabular-nums' && textOf(candidate).includes('%'))[0].props.style.color
+  assert.notEqual(numberColor(fresh), numberColor(stale), 'a held number steps back in weight')
+  assert.equal(numberColor(fresh), 'var(--dsw-alias-label-secondary)')
+  assert.equal(numberColor(stale), 'var(--dsw-alias-label-caption)')
+  assert.match(textOf(stale), /GO1m91%/, 'the number itself is untouched')
+})
+
 test('a cell is a button that opens the breakdown', () => {
   const { exports } = loadBundle()
   const closed = exports.__test.cell(opencode)
