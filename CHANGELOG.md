@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.5 — 2026-12-14
+
+DSH 0.3 support. `engines.dsh` is now `^0.3.0-rc.1`; the old
+`>=0.2.0-rc.1 <0.3.0-0` range made the plugin manager skip the bundle on
+0.3.0-rc.1 with `incompatible-version`.
+
+- No code changes: the `shell.bottom` seat, the `credentials` service and the
+  `webServer.register` route are unchanged in 0.3.
+- Verified on 0.3.0-rc.1: the bundle loads, `GET /quota/status.json` answers
+  200 and the strip's stylesheet is injected. Tests: 53 cases.
+- DSH 0.2.x is no longer admitted by the range.
+
 ## 0.11.4 — 2026-12-04
 
 ### Fixed

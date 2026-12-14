@@ -1,6 +1,6 @@
 {
   "name": "dsh-quota-strip",
-  "version": "0.11.4",
+  "version": "0.11.5",
   "description": "Subscription quota in the DeepSeek Harness Web UI: one strip at the foot of the window with the used share, a progress bar and the time left in each window for Alibaba Token Plan, OpenCode Go and OpenRouter",
   "icon": "./icon.svg",
   "type": "module",
@@ -43,7 +43,7 @@
   },
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.2.0-rc.1 <0.3.0-0"
+    "dsh": "^0.3.0-rc.1"
   },
   "keywords": [
     "deepseek-harness",

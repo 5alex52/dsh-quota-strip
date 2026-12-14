@@ -4,7 +4,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/dsh-quota-strip?cacheSeconds=3600)](https://www.npmjs.com/package/dsh-quota-strip)
 [![license](https://img.shields.io/github/license/5alex52/dsh-quota-strip)](LICENSE)
 [![ci](https://github.com/5alex52/dsh-quota-strip/actions/workflows/ci.yml/badge.svg)](https://github.com/5alex52/dsh-quota-strip/actions/workflows/ci.yml)
-[![dsh](https://img.shields.io/badge/dsh-%3E%3D0.2.0--rc.1%20%3C0.3.0-4B5563)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-%3E%3D0.3.0--rc.1%20%3C0.4.0-4B5563)](https://github.com/deepseek-ai/deepseek-harness)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
 
@@ -58,7 +58,7 @@ OpenCode, глиф маршрутизации OpenRouter.
 
 | Что | Значение |
 | --- | --- |
-| DSH | `>=0.2.0-rc.1 <0.3.0`, запущенный `dsh web` |
+| DSH | `>=0.3.0-rc.1 <0.4.0`, запущенный `dsh web` |
 | Node.js | 22 или новее |
 | Alibaba | CLI `bl` из Bailian, выполненный `bl auth login --console` |
 | OpenRouter / OpenCode | ключ в хранилище кредов DSH |
