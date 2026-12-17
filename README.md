@@ -45,6 +45,9 @@ is nothing to install outside DSH and nothing to poll from another process.
 - Prints how long that window still has beside its share (`· 2d`): a share
   without a deadline does not say whether it is late — 91% is calm with three
   weeks left and a fire with three hours. The card keeps the exact moment.
+- Optionally draws the even-pace level as a faint hairline in every bar: 100%
+  is spread over the window's own length, so a monthly window spends about
+  3.3% a day. The switch lives in the card and the browser remembers it.
 - Never invents a number for a provider that is not healthy: no key, an expired
   login and an error become a short mark (`—`, `⇢`, `!`, `?`) instead of a
   misleading 0%. A key without a limit shows `∞`.
@@ -179,10 +182,19 @@ right and its bar underneath. A provider with no windows to break down
 `limit · $42.00 of $100.00`. A provider that is not `ok` says so under
 the rule rather than showing numbers.
 
+Under the rows, `normal pace` is a switch that adds a thin vertical line to
+each bar where an even pace would be by now: the window's full 100% spread
+over its own length (about 3.3% a day for a monthly window). The line sits
+inside the filled part when usage is ahead of pace and in the empty track
+when it is behind; a row without a known length or reset draws none, and a
+credit balance has no switch at all. The setting is kept in the browser's
+`localStorage` (`dsh-quota-strip:normal-pace`) and is off by default.
+
 The card borrows the shell's own surfaces — `bg-layer-2`, the panel elevation,
 the popover radius R16 (`--dsw-radius-lg`) — and its type and colours come from
 the same aliases as the rest of the app, so it is right on either theme. The glance is a `tooltip` and
-ignores the pointer; the pinned card is a `dialog` and keeps it.
+accepts the pointer with a short grace period, so the pace switch can be
+reached without pinning; the pinned card is a `dialog` and stays put.
 
 The last line is the age of that provider's own reading — `read just now`,
 `read 4 min ago` — which is the clock the phone hides, in words that fit. When

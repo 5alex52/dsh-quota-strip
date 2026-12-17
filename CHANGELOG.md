@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.0 — 2026-12-17
+
+### Added
+
+- **Normal-pace line.** Each window bar can carry a faint vertical hairline at
+  the share an even pace would have spent by now — 100% spread over the
+  window's own length, so a monthly window is about 3.3% a day. A `normal pace`
+  switch under the card's rows turns it on; the choice is stored in the
+  browser's `localStorage` and is off by default. The strip bar carries the
+  same line for its shown window, and the card's hover view now accepts the
+  pointer so the switch can be reached without pinning.
+
 ## 0.11.5 — 2026-12-14
 
 DSH 0.3 support. `engines.dsh` is now `^0.3.0-rc.1`; the old

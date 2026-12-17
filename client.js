@@ -21,12 +21,21 @@ window.__ModuleLoader__.load({
   factory: (require) => {
     var module = { exports: {} }
     var exports = module.exports
-    const { createElement: h, useEffect, useState } = require('react')
+    const { createElement: h, useEffect, useRef, useState } = require('react')
 
     /** Where the Host publishes the snapshot, relative to the page. */
     const ROUTE = 'quota/status.json'
     /** The Host polls its providers every few minutes; reading more often is free and keeps the strip fresh after a restart. */
     const POLL_MS = 30_000
+
+    /** Where the normal-pace switch remembers its position in this browser. */
+    const PACE_KEY = 'dsh-quota-strip:normal-pace'
+
+    /** How long the pointer may be off a cell before its card closes, so it can reach the switch. */
+    const LEAVE_MS = 160
+
+    /** Length of one window label unit, in milliseconds. A month is 30 days: 3.3% a day. */
+    const WINDOW_MS = { h: 3_600_000, d: 86_400_000, w: 604_800_000, m: 2_592_000_000 }
 
     /** Colour of a full bar, by the bucket the Host assigned. */
     const TONE = {
@@ -86,7 +95,10 @@ window.__ModuleLoader__.load({
       '[data-quota-cell] { transition: background 120ms var(--ds-ease-in-out, ease-out) }',
       '[data-quota-cell]:hover { background: var(--dsw-alias-interactive-bg-hover) }',
       '[data-quota-cell]:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px }',
+      '[data-quota-pace-toggle] { transition: background 120ms var(--ds-ease-in-out, ease-out) }',
+      '[data-quota-pace-knob] { transition: transform 120ms var(--ds-ease-in-out, ease-out), background 120ms var(--ds-ease-in-out, ease-out) }',
       '@media (prefers-reduced-motion: reduce) { [data-quota-card] { animation: none } }',
+      '@media (prefers-reduced-motion: reduce) { [data-quota-pace-toggle], [data-quota-pace-knob] { transition: none } }',
       /* The cell row scrolls instead of clipping. A cell refuses to shrink
          (its flex basis is its content), so a narrow window never squeezes the
          nowrap text out of its own box and over the next cell: every cell keeps
@@ -161,9 +173,21 @@ window.__ModuleLoader__.load({
         borderRadius: '999px',
         cornerShape: 'round',
         background: 'var(--dsw-alias-border-l2)',
-        overflow: 'hidden',
+        position: 'relative',
+        overflow: 'visible',
       },
       fill: { display: 'block', height: '100%', borderRadius: '999px', cornerShape: 'round' },
+      /* Where usage would be at an even pace: a hairline, not a second bar. */
+      paceLine: {
+        position: 'absolute',
+        top: '-2px',
+        bottom: '-2px',
+        width: '1px',
+        borderRadius: '1px',
+        background: 'var(--dsw-alias-label-secondary)',
+        opacity: '0.55',
+        pointerEvents: 'none',
+      },
       window: { color: 'var(--dsw-alias-label-caption)', fontVariantNumeric: 'tabular-nums' },
       text: { color: 'var(--dsw-alias-label-secondary)', fontVariantNumeric: 'tabular-nums' },
       mark: { color: 'var(--dsw-alias-label-tertiary)' },
@@ -193,8 +217,8 @@ window.__ModuleLoader__.load({
         fontFamily: 'var(--dsw-font-family)',
         fontSize: '12px',
         lineHeight: '1.3',
-        /* A glance must never eat the press that dismisses it. */
-        pointerEvents: 'none',
+        /* The card carries a switch, so the pointer has to be able to reach it. */
+        pointerEvents: 'auto',
       },
       pinned: { pointerEvents: 'auto' },
       head: {
@@ -227,12 +251,45 @@ window.__ModuleLoader__.load({
       },
       rowTrack: {
         display: 'block',
+        position: 'relative',
         height: '3px',
         borderRadius: '999px',
         cornerShape: 'round',
         background: 'var(--dsw-alias-border-l1)',
-        overflow: 'hidden',
+        overflow: 'visible',
       },
+      paceRow: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        paddingTop: '9px',
+        borderTop: '0.5px solid var(--dsw-alias-border-l1)',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontSize: '11px',
+      },
+      switch: {
+        flex: 'none',
+        marginLeft: 'auto',
+        width: '26px',
+        height: '14px',
+        padding: '2px',
+        boxSizing: 'border-box',
+        border: '0',
+        borderRadius: '999px',
+        background: 'var(--dsw-alias-border-l2)',
+        display: 'flex',
+        alignItems: 'center',
+        cursor: 'pointer',
+      },
+      switchOn: { background: 'var(--dsw-alias-state-business-primary)' },
+      knob: {
+        display: 'block',
+        width: '10px',
+        height: '10px',
+        borderRadius: '999px',
+        background: 'var(--dsw-alias-label-tertiary)',
+      },
+      knobOn: { transform: 'translateX(12px)', background: 'var(--dsw-alias-bg-base)' },
       foot: { color: 'var(--dsw-alias-label-caption)', fontSize: '11px' },
     }
 
@@ -296,6 +353,56 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Length of a window label, in milliseconds. Unknown labels have no pace:
+     * there is no honest way to spread a limit over a window of unknown size.
+     * @param label - short window label such as `5h`, `1w`, `1m`.
+     * @returns milliseconds, or undefined when the label is not a duration.
+     */
+    function windowMs(label) {
+      if (typeof label !== 'string') return undefined
+      const match = /^(\d+(?:\.\d+)?)([hdwm])$/.exec(label.trim())
+      if (match === null) return undefined
+      const count = Number(match[1])
+      const unit = WINDOW_MS[match[2]]
+      return Number.isFinite(count) && count > 0 && unit !== undefined ? count * unit : undefined
+    }
+
+    /**
+     * The share of a window that an even pace would have spent by now: 100%
+     * spread over the window's length, so a monthly window spends about 3.3% a
+     * day. The reset moment is the only clock the provider sends, so the start
+     * is the reset minus one window.
+     * @param window - wire window with a label and a reset moment.
+     * @param now - epoch milliseconds to measure from.
+     * @returns expected used percent 0..100, or undefined when not computable.
+     */
+    function paceOf(window, now = Date.now()) {
+      if (window === null || typeof window !== 'object') return undefined
+      const duration = windowMs(window.label)
+      if (duration === undefined) return undefined
+      const reset = new Date(window.reset).getTime()
+      if (!Number.isFinite(reset)) return undefined
+      const elapsed = duration - (reset - now)
+      if (!Number.isFinite(elapsed)) return undefined
+      return Math.min(100, Math.max(0, (elapsed / duration) * 100))
+    }
+
+    /**
+     * The vertical hairline marking the even-pace level inside a bar.
+     * @param percent - expected used share 0..100.
+     * @returns the line element.
+     */
+    function paceLineOf(percent) {
+      const at = Math.round(percent * 100) / 100
+      return h('span', {
+        key: 'pace',
+        'data-quota-pace-line': 'true',
+        'aria-hidden': 'true',
+        style: { ...S.paceLine, left: 'calc(' + at + '% - 0.5px)' },
+      })
+    }
+
+    /**
      * The card's table: one row per window the provider reported, in the order
      * it reported them, plus the sum when the limit is money rather than a
      * share. A single unlabelled window adds nothing to the sum that replaces
@@ -317,6 +424,7 @@ window.__ModuleLoader__.load({
             value: window.text,
             used: typeof window.used === 'number' ? window.used : undefined,
             color: window.color,
+            pace: paceOf(window),
           })
         }
       }
@@ -366,16 +474,46 @@ window.__ModuleLoader__.load({
      * One row of the card's table: its name and reset moment on one line, the
      * number on the right, and the bar underneath when there is a share to draw.
      * @param row - one entry from {@link rowsOf}.
+     * @param showPace - true when the even-pace hairline is switched on.
      * @returns the row element.
      */
-    function rowOf(row) {
+    function rowOf(row, showPace = false) {
       return h('div', { key: row.key, style: S.row },
         h('div', { style: S.rowTop },
           h('span', { style: S.rowLabel }, row.label),
           row.note === '' ? null : h('span', { style: S.rowNote }, row.note),
           h('span', { style: S.rowValue }, row.value)),
         row.used === undefined ? null : h('span', { style: S.rowTrack },
-          h('span', { style: { ...S.fill, width: row.used + '%', background: TONE[row.color] ?? TONE.green } })))
+          h('span', { style: { ...S.fill, width: row.used + '%', background: TONE[row.color] ?? TONE.green } }),
+          showPace && row.pace !== undefined ? paceLineOf(row.pace) : null))
+    }
+
+    /**
+     * The card's switch for the normal-pace line. It is the feature's only
+     * setting, so it lives where the numbers are looked at.
+     * @param on - whether the line is drawn.
+     * @param onToggle - called when the switch is pressed.
+     * @returns the switch row.
+     */
+    function paceRowOf(on, onToggle) {
+      const press = (event) => {
+        if (event !== null && typeof event === 'object' && typeof event.stopPropagation === 'function') event.stopPropagation()
+        if (typeof onToggle === 'function') onToggle()
+      }
+      return h('div', { key: 'pace-row', 'data-quota-pace': 'true', style: S.paceRow },
+        h('span', { title: 'Shows where usage would be at an even pace through each window' }, 'normal pace'),
+        h('button', {
+          type: 'button',
+          role: 'switch',
+          'aria-checked': on ? 'true' : 'false',
+          'aria-label': 'Show normal pace line',
+          'data-quota-pace-toggle': 'true',
+          onClick: press,
+          style: on ? { ...S.switch, ...S.switchOn } : S.switch,
+        }, h('span', {
+          'data-quota-pace-knob': 'true',
+          style: on ? { ...S.knob, ...S.knobOn } : S.knob,
+        })))
     }
 
     /**
@@ -385,17 +523,22 @@ window.__ModuleLoader__.load({
      * @param provider - wire entry.
      * @param anchor - { left, bottom } in viewport pixels.
      * @param pinned - true when a press left it on screen.
+     * @param options - { pace, onTogglePace, onEnter, onLeave } for the switch and pointer.
      * @returns the card element.
      */
-    function cardOf(provider, anchor, pinned = false) {
+    function cardOf(provider, anchor, pinned = false, options = {}) {
       const rows = rowsOf(provider)
+      const showPace = options.pace === true
       const parts = [h('div', { key: 'head', style: S.head },
         markOf(provider),
         h('span', { style: S.headTitle }, provider.title),
         typeof provider.detail === 'string' && provider.detail !== ''
           ? h('span', { style: S.headDetail }, provider.detail)
           : null)]
-      if (rows.length > 0) parts.push(h('div', { key: 'rows', style: S.rows }, rows.map(rowOf)))
+      if (rows.length > 0) parts.push(h('div', { key: 'rows', style: S.rows }, rows.map((row) => rowOf(row, showPace))))
+      // The switch only appears where a line can be drawn: a window needs both
+      // a known length and a reset moment, and a credit balance has neither.
+      if (rows.some((row) => row.pace !== undefined)) parts.push(paceRowOf(showPace, options.onTogglePace))
       if (provider.limitless === true) parts.push(h('div', { key: 'limitless', style: S.foot }, 'no limit on this key'))
       if (typeof provider.mark === 'string') parts.push(h('div', { key: 'state', style: S.foot }, STATE_TEXT[provider.state] ?? provider.state))
       // The strip's clock is hidden on a phone, so the card says how old its
@@ -412,6 +555,10 @@ window.__ModuleLoader__.load({
           : { ...S.card, left: anchor.left + 'px', bottom: anchor.bottom + 'px' },
       }
       if (pinned) props['data-quota-panel'] = 'true'
+      if (typeof options.onEnter === 'function') props.onMouseEnter = options.onEnter
+      if (typeof options.onLeave === 'function') props.onMouseLeave = options.onLeave
+      if (typeof options.onEnter === 'function') props.onFocus = options.onEnter
+      if (typeof options.onLeave === 'function') props.onBlur = options.onLeave
       return h('div', props, parts)
     }
 
@@ -434,8 +581,10 @@ window.__ModuleLoader__.load({
         const mark = provider.limitless === true ? '∞' : (provider.mark ?? '?')
         parts.push(h('span', { key: 'mark', style: { ...S.mark, color: tone } }, mark))
       } else {
+        const expected = options.pace === true ? paceOf(show) : undefined
         parts.push(h('span', { key: 'track', style: S.track },
-          h('span', { style: { ...S.fill, width: show.used + '%', background: tone } })))
+          h('span', { style: { ...S.fill, width: show.used + '%', background: tone } }),
+          expected === undefined ? null : paceLineOf(expected)))
         // data-quota-window and data-quota-reset mark the two fragments a phone
         // drops (the stylesheet hides them): both are spelled out in the card.
         if (show.label !== '') parts.push(h('span', { key: 'window', 'data-quota-window': 'true', style: S.window }, show.label))
@@ -531,6 +680,7 @@ window.__ModuleLoader__.load({
               onPick: options.onPick,
               onHover: options.onHover,
               onLeave: options.onLeave,
+              pace: options.pace,
             }))),
         // A snapshot that can no longer be refreshed keeps its numbers but says
         // so in the warning colour: they were true when the Host last polled.
@@ -540,7 +690,12 @@ window.__ModuleLoader__.load({
           style: quota?.status === 'stale' ? { ...S.stamp, color: 'var(--dsw-alias-state-warn-primary)' } : S.stamp,
           title: quota?.status === 'stale' ? 'the last read failed; these numbers are from the last good poll' : undefined,
         }, stampOf(quota)),
-        owner === undefined ? null : cardOf(owner, shown, pinned !== null))
+        owner === undefined ? null : cardOf(owner, shown, pinned !== null, {
+          pace: options.pace,
+          onTogglePace: options.onTogglePace,
+          onEnter: options.onCardEnter,
+          onLeave: options.onCardLeave,
+        }))
     }
 
     /**
@@ -611,11 +766,31 @@ window.__ModuleLoader__.load({
       return { id: provider.id, left: anchor.left, bottom: anchor.bottom }
     }
 
+    /** Read the normal-pace switch from this browser; a blocked storage just means off. */
+    function readPace() {
+      try {
+        return typeof localStorage !== 'undefined' && localStorage.getItem(PACE_KEY) === '1'
+      } catch {
+        return false
+      }
+    }
+
+    /** Keep the normal-pace switch for the next visit; a blocked storage does not break the toggle. */
+    function writePace(on) {
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(PACE_KEY, on ? '1' : '0')
+      } catch {
+        // Private mode or a full quota: the switch still works for this session.
+      }
+    }
+
     /** The strip as the Web app mounts it, with the card of the hovered or pinned cell. */
     function QuotaStrip() {
       const quota = useQuota()
       const [pinned, setPinned] = useState(null)
       const [hover, setHover] = useState(null)
+      const [pace, setPace] = useState(readPace)
+      const leaveTimer = useRef(null)
 
       useEffect(() => {
         if (typeof document === 'undefined' || document.getElementById(SHEET_ID) !== null) return
@@ -625,17 +800,41 @@ window.__ModuleLoader__.load({
         document.head.appendChild(sheet)
       }, [])
 
+      const cancelLeave = () => {
+        if (leaveTimer.current !== null) {
+          clearTimeout(leaveTimer.current)
+          leaveTimer.current = null
+        }
+      }
       const pick = (provider, event) => {
         const anchor = anchorOf(event === null || typeof event !== 'object' ? undefined : event.currentTarget)
         setPinned((current) => toggleOf(current, provider, anchor))
         setHover(null)
       }
       const enter = (provider, event) => {
+        cancelLeave()
         const anchor = anchorOf(event === null || typeof event !== 'object' ? undefined : event.currentTarget)
         if (anchor === null) return
         setHover((current) => (current !== null && current.id === provider.id ? current : { id: provider.id, left: anchor.left, bottom: anchor.bottom }))
       }
-      const leave = () => setHover(null)
+      // Leaving a cell or the card is delayed a moment: the pointer has to be
+      // able to cross the gap to the switch without the card vanishing.
+      const leave = () => {
+        cancelLeave()
+        leaveTimer.current = setTimeout(() => {
+          leaveTimer.current = null
+          setHover(null)
+        }, LEAVE_MS)
+      }
+      const flipPace = () => setPace((current) => {
+        const next = !current
+        writePace(next)
+        return next
+      })
+
+      useEffect(() => () => {
+        if (leaveTimer.current !== null) clearTimeout(leaveTimer.current)
+      }, [])
 
       useEffect(() => {
         if (pinned === null) return undefined
@@ -671,7 +870,17 @@ window.__ModuleLoader__.load({
         }
       }, [pinned, hover])
 
-      return view(quota, { pinned, hover, onPick: pick, onHover: enter, onLeave: leave })
+      return view(quota, {
+        pinned,
+        hover,
+        onPick: pick,
+        onHover: enter,
+        onLeave: leave,
+        onCardEnter: cancelLeave,
+        onCardLeave: leave,
+        pace,
+        onTogglePace: flipPace,
+      })
     }
 
     /**
@@ -685,7 +894,7 @@ window.__ModuleLoader__.load({
     exports.inject = ['slots']
     exports.apply = apply
     /** Test seam: the pure view helpers, without a browser or a renderer. */
-    exports.__test = { view, cell, cardOf, stampOf, ageOf, logos: LOGOS, rowsOf, moneyOf, resetText, resetShort, anchorOf, toggleOf, stateText: STATE_TEXT }
+    exports.__test = { view, cell, cardOf, stampOf, ageOf, logos: LOGOS, rowsOf, moneyOf, resetText, resetShort, anchorOf, toggleOf, paceOf, windowMs, stateText: STATE_TEXT }
     return module.exports
   },
 })

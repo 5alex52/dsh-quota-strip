@@ -19,6 +19,7 @@ function loadBundle() {
     },
     useEffect() {},
     useState(value) { return [value, () => {}] },
+    useRef(value) { return { current: value } },
   }
   vm.runInNewContext(source, {
     window: { __ModuleLoader__: { load(entry) { registration = entry } } },
@@ -280,7 +281,7 @@ test('hover draws a tooltip, a press pins the same card as a dialog', () => {
   const { exports } = loadBundle()
   const hovered = exports.__test.cardOf(opencode, { left: 20, bottom: 40 })
   assert.equal(hovered.props.role, 'tooltip')
-  assert.equal(hovered.props.style.pointerEvents, 'none', 'a glance never eats the press that dismisses it')
+  assert.equal(hovered.props.style.pointerEvents, 'auto', 'the pointer can reach the pace switch')
   assert.equal(hovered.props['data-quota-panel'], undefined)
 
   const pinned = exports.__test.cardOf(opencode, { left: 20, bottom: 40 }, true)
@@ -288,6 +289,76 @@ test('hover draws a tooltip, a press pins the same card as a dialog', () => {
   assert.equal(pinned.props['data-quota-panel'], 'true')
   assert.equal(pinned.props.style.pointerEvents, 'auto')
   assert.equal(textOf(pinned), textOf(hovered), 'one component draws both, so they cannot disagree')
+})
+
+test('the normal pace spreads 100% over each window from its reset moment', () => {
+  const { exports } = loadBundle()
+  const { paceOf } = exports.__test
+  const now = Date.parse('2026-12-01T12:00:00.000Z')
+  const at = (ms) => new Date(now + ms).toISOString()
+  assert.equal(paceOf({ label: '5h', reset: at(2.5 * 3_600_000) }, now), 50)
+  assert.equal(paceOf({ label: '1w', reset: at(7 * 86_400_000) }, now), 0)
+  assert.equal(paceOf({ label: '1w', reset: at(3.5 * 86_400_000) }, now), 50)
+  assert.equal(Math.round(paceOf({ label: '1m', reset: at(29 * 86_400_000) }, now) * 10) / 10, 3.3, 'a monthly window spends about 3.3% a day')
+  assert.equal(paceOf({ label: '5h', reset: at(-3_600_000) }, now), 100, 'a window already past its reset is full')
+  assert.equal(paceOf({ label: '1m' }, now), undefined, 'a window without a reset has no pace')
+  assert.equal(paceOf({ label: '', reset: at(86_400_000) }, now), undefined, 'an unlabelled window has no length')
+  assert.equal(paceOf({ label: '1y', reset: at(86_400_000) }, now), undefined)
+  assert.equal(paceOf({ label: '5h', reset: 'not a date' }, now), undefined)
+})
+
+test('the card offers a switch and draws the pace line only when it is on', () => {
+  const { exports } = loadBundle()
+  const windows = [
+    { label: '5h', used: 5, text: '5%', color: 'green', reset: new Date(Date.now() + 2.5 * 3_600_000).toISOString() },
+    { label: '1w', used: 11, text: '11%', color: 'green', reset: new Date(Date.now() + 3.5 * 86_400_000).toISOString() },
+  ]
+  const provider = { id: 'go', title: 'GO', kind: 'opencode-go', state: 'ok', detail: '1w window', windows, show: windows[1] }
+
+  let toggles = 0
+  const off = exports.__test.cardOf(provider, { left: 0, bottom: 0 }, false, { pace: false, onTogglePace: () => { toggles += 1 } })
+  const offSwitch = findAll(off, (node) => node.props['data-quota-pace-toggle'] === 'true')[0]
+  assert.ok(offSwitch, 'the switch is in the card')
+  assert.equal(offSwitch.props.role, 'switch')
+  assert.equal(offSwitch.props['aria-checked'], 'false')
+  assert.equal(findAll(off, (node) => node.props['data-quota-pace-line'] === 'true').length, 0, 'no line while off')
+  offSwitch.props.onClick({ stopPropagation() {} })
+  assert.equal(toggles, 1, 'pressing the switch changes the setting')
+
+  const on = exports.__test.cardOf(provider, { left: 0, bottom: 0 }, false, { pace: true, onTogglePace() {} })
+  assert.equal(findAll(on, (node) => node.props['data-quota-pace-toggle'] === 'true')[0].props['aria-checked'], 'true')
+  const lines = findAll(on, (node) => node.props['data-quota-pace-line'] === 'true')
+  assert.equal(lines.length, 2, 'one hairline per window with a known length and reset')
+  const left = Number(/calc\(([\d.]+)% - 0\.5px\)/.exec(lines[0].props.style.left)[1])
+  assert.ok(left > 49 && left < 51, 'the 5h line sits at half the window')
+
+  // A credit balance has no window to spread, so it gets no switch.
+  const money = exports.__test.cardOf({
+    id: 'or', title: 'OR', state: 'ok',
+    windows: [{ label: '', used: 42, text: '42%', color: 'green' }],
+    show: { label: '', used: 42, text: '42%', color: 'green' },
+    amount: { used: 42, limit: 100, unit: 'usd' },
+  }, { left: 0, bottom: 0 }, false, { pace: true })
+  assert.equal(findAll(money, (node) => node.props['data-quota-pace-toggle'] === 'true').length, 0)
+})
+
+test('the strip bar carries the pace line too, without changing its text', () => {
+  const { exports } = loadBundle()
+  const show = { label: '5h', used: 20, text: '20%', color: 'green', reset: new Date(Date.now() + 2.5 * 3_600_000).toISOString() }
+  const provider = { id: 'go', title: 'GO', state: 'ok', windows: [show], show }
+  const off = exports.__test.cell(provider)
+  assert.equal(findAll(off, (node) => node.props['data-quota-pace-line'] === 'true').length, 0)
+  const on = exports.__test.cell(provider, { pace: true })
+  assert.equal(findAll(on, (node) => node.props['data-quota-pace-line'] === 'true').length, 1)
+  assert.equal(textOf(on), textOf(off), 'the line is visual only')
+
+  const tree = exports.__test.view({ status: 'ready', body: { updatedAt: Date.now(), providers: [provider] } }, {
+    pace: true,
+    hover: { id: 'go', left: 10, bottom: 20 },
+    onPick() {}, onHover() {}, onLeave() {}, onTogglePace() {},
+  })
+  assert.equal(findAll(tree, (node) => node.props['data-quota-pace-line'] === 'true').length, 2, 'one in the strip, one in the card')
+  assert.equal(findAll(tree, (node) => node.props['data-quota-pace-toggle'] === 'true').length, 1)
 })
 
 test('a money limit replaces the single unlabelled window it stands for', () => {
@@ -352,7 +423,7 @@ test('the pinned card keeps the screen and the glance steps aside', () => {
   })
   assert.equal(cards(hovered)[0].props.style.left, '22px')
   assert.equal(cards(hovered)[0].props.role, 'tooltip')
-  assert.equal(cards(hovered)[0].props.style.pointerEvents, 'none')
+  assert.equal(cards(hovered)[0].props.style.pointerEvents, 'auto')
 
   const idle = exports.__test.view({ status: 'ready', body }, { onPick() {}, onHover() {}, onLeave() {} })
   assert.equal(cards(idle).length, 0)
