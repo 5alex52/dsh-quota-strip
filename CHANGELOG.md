@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.1 — 2026-12-31
+
+DSH 0.4 support. `engines.dsh` is now `^0.4.0-rc.2`; the old
+`^0.3.0-rc.1` range made the plugin manager skip the bundle on
+0.4.0-rc.2 with `incompatible-version`.
+
+- No code changes: the `shell.bottom` seat, the `credentials` service, the
+  `connection` lookup and the `webServer.register` route keep their shape
+  in 0.4.
+- Verified on 0.4.0-rc.2: the bundle loads, `GET /quota/status.json` answers
+  200 and the strip's stylesheet is injected. Tests: 56 cases.
+- DSH 0.3.x is no longer admitted by the range.
+
 ## 0.12.0 — 2026-12-17
 
 ### Added
